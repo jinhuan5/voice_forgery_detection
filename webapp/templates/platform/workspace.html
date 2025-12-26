@@ -1,0 +1,229 @@
+{% extends "platform/base.html" %}
+
+{% block extra_css %}
+<style>
+    .workspace-container {
+        display: grid;
+        grid-template-columns: 300px 1fr;
+        gap: 24px;
+        height: calc(100vh - 100px);
+    }
+    
+    .upload-panel {
+        background: white; border-radius: 8px; padding: 20px;
+        display: flex; flex-direction: column;
+    }
+    
+    .drop-area {
+        border: 2px dashed #ddd; border-radius: 8px; padding: 40px 20px;
+        text-align: center; cursor: pointer; transition: all 0.2s;
+        flex: 1; display: flex; flex-direction: column; justify-content: center;
+    }
+    .drop-area:hover { border-color: #0052d9; background: #f0f7ff; }
+    
+    .analysis-panel {
+        background: white; border-radius: 8px;
+        display: none; /* Hidden by default */
+        flex-direction: column;
+    }
+    
+    .waveform-viz {
+        height: 480px; /* 增加高度以适应 2x2 的图表 */
+        background: #1a1a1a; 
+        border-radius: 8px 8px 0 0;
+        display: flex; 
+        align-items: center; 
+        justify-content: center;
+        color: #555; 
+        position: relative; 
+        overflow: hidden;
+    }
+    
+    .result-details { padding: 24px; flex: 1; overflow-y: auto; }
+    
+    .kv-row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f5f5f5; }
+    .kv-label { color: #666; font-size: 14px; }
+    .kv-val { font-weight: 500; }
+    
+    .risk-badge-lg {
+        padding: 8px 16px; border-radius: 4px; font-weight: bold; text-align: center; margin-bottom: 20px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="top-bar">
+    <h1 class="page-title">专业检测工作台</h1>
+</div>
+
+<div class="workspace-container">
+    <!-- Left: Upload -->
+    <div class="upload-panel">
+        <h3 style="margin-bottom: 16px;">文件导入</h3>
+        <div class="drop-area" id="triggerUpload">
+            <div style="font-size: 40px; margin-bottom: 10px;">📂</div>
+            <div>点击或拖拽文件</div>
+            <div style="font-size: 12px; color: #999; margin-top: 8px;">WAV, MP3, M4A, FLAC</div>
+        </div>
+        <input type="file" id="fileInput" hidden>
+        
+        <div id="uploading" style="display: none; margin-top: 20px; text-align: center;">
+            <div>分析中...</div>
+            <div style="height: 4px; background: #f0f0f0; margin-top: 8px; border-radius: 2px; overflow: hidden;">
+                <div style="width: 50%; height: 100%; background: #0052d9; animation: loading 1s infinite;"></div>
+            </div>
+            <style>@keyframes loading { 0% {transform: translateX(-100%);} 100% {transform: translateX(100%);} }</style>
+        </div>
+    </div>
+
+    <!-- Right: Analysis -->
+    <div class="analysis-panel" id="resultView">
+        <div class="waveform-viz" id="spectrogramContainer">
+            <!-- Spectrogram Image will be injected here -->
+            <span style="font-size: 12px;">Waiting for signal...</span>
+        </div>
+        
+        <div class="result-details">
+            <div id="statusBadge" class="risk-badge-lg" style="background: #eee;">等待检测</div>
+            
+            <h3 style="margin-bottom: 16px;">检测详情</h3>
+            
+            <div class="kv-row">
+                <span class="kv-label">文件名</span>
+                <span class="kv-val" id="resFilename">-</span>
+            </div>
+            <div class="kv-row">
+                <span class="kv-label">检测模型</span>
+                <span class="kv-val">Wav2Vec2 + MFCC (Tier 2/3)</span>
+            </div>
+            <div class="kv-row">
+                <span class="kv-label">置信度 (Confidence)</span>
+                <span class="kv-val" id="resConfidence">-</span>
+            </div>
+            <div class="kv-row">
+                <span class="kv-label">主要风险点</span>
+                <span class="kv-val" id="resRiskFactor" style="text-align: right; max-width: 60%;">-</span>
+            </div>
+            <div class="kv-row" id="identityRow" style="display: none;">
+                <span class="kv-label">声纹匹配</span>
+                <span class="kv-val" id="resIdentity">-</span>
+            </div>
+            
+            <div style="margin-top: 30px; display: grid; gap: 10px;">
+                <a id="btnDownload" href="#" target="_blank" class="btn btn-primary" style="justify-content: center; display: none;">下载完整取证报告</a>
+            </div>
+        </div>
+    </div>
+    
+     <!-- Empty State placeholder for right side -->
+    <div class="card" id="emptyState" style="display: flex; align-items: center; justify-content: center; flex-direction: column; color: #999;">
+        <div style="font-size: 48px; margin-bottom: 16px;">🔍</div>
+        <div>请上传音频以开始分析</div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const trigger = document.getElementById('triggerUpload');
+    const input = document.getElementById('fileInput');
+    const uploading = document.getElementById('uploading');
+    const resultView = document.getElementById('resultView');
+    const emptyState = document.getElementById('emptyState');
+    
+    trigger.onclick = () => input.click();
+    
+    input.onchange = (e) => {
+        if(e.target.files.length) startUpload(e.target.files[0]);
+    };
+    
+    function startUpload(file) {
+        uploading.style.display = 'block';
+        trigger.style.display = 'none';
+        
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        fetch('/upload', {
+            method: 'POST',
+            body: formData,
+            headers: {'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content}
+        })
+        .then(r => r.json())
+        .then(data => {
+            uploading.style.display = 'none';
+            trigger.style.display = 'flex';
+            
+            if(data.error) {
+                alert(data.error);
+                return;
+            }
+            
+            showResult(data, file.name);
+        })
+        .catch(err => {
+            alert('Error: ' + err);
+            uploading.style.display = 'none';
+            trigger.style.display = 'flex';
+        });
+    }
+    
+    function showResult(data, filename) {
+        emptyState.style.display = 'none';
+        resultView.style.display = 'flex';
+        
+        document.getElementById('resFilename').innerText = filename;
+        
+        const isFake = data.result.is_fake;
+        const confidence = isFake ? data.result.fake_probability : data.result.real_probability;
+        const confVal = confidence ? (confidence * 100).toFixed(2) + '%' : 'N/A';
+        document.getElementById('resConfidence').innerText = confVal;
+        
+        const badge = document.getElementById('statusBadge');
+        if(isFake) {
+            badge.style.background = '#ffebeb';
+            badge.style.color = '#e34d59';
+            badge.innerText = '⚠️ 检测为伪造 (FAKE)';
+        } else {
+            if(data.result.is_verify_fail) {
+                 badge.style.background = '#fff8e8';
+                 badge.style.color = '#d97706';
+                 badge.innerText = '⭕ 身份不符 (Identity Mismatch)';
+            } else {
+                 badge.style.background = '#e3f9e9';
+                 badge.style.color = '#00a870';
+                 badge.innerText = '✅ 真实语音 (REAL)';
+            }
+        }
+        
+        // Factors
+        const factors = data.result.risk_factors ? data.result.risk_factors.join(', ') : '无';
+        document.getElementById('resRiskFactor').innerText = factors;
+        
+        // Identity
+        if(data.matched_identity) {
+            document.getElementById('identityRow').style.display = 'flex';
+            document.getElementById('resIdentity').innerText = data.matched_identity;
+        } else {
+            document.getElementById('identityRow').style.display = 'none';
+        }
+        
+        // Report
+        const btn = document.getElementById('btnDownload');
+        if(data.report_url) {
+            btn.href = data.report_url;
+            btn.style.display = 'flex';
+        } else {
+            btn.style.display = 'none';
+        }
+        
+        // Spectrogram
+        const viz = document.getElementById('spectrogramContainer');
+        if(data.spectrogram) {
+            viz.innerHTML = `<img src="data:image/png;base64,${data.spectrogram}" style="width:100%; height:100%; object-fit:contain;">`;
+        } else {
+            viz.innerHTML = `<span style="color:#666;">No Visualization Available</span>`;
+        }
+    }
+</script>
+{% endblock %}

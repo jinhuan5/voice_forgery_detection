@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Voice Detect Pro - 企业级AI语音伪造检测平台</title>
+    <style>
+        :root {
+            --primary-color: #0052d9;
+            --primary-hover: #003cab;
+            --secondary-color: #8592a6;
+            --bg-color: #ffffff;
+            --bg-alt: #f5f7fa;
+            --text-main: #1d1d1d;
+            --text-light: #5f646b;
+            --border-color: #e7e7e7;
+            --success-color: #00a870;
+            --danger-color: #e34d59;
+            --warning-color: #ed7b2f;
+            --radius-md: 8px;
+            --radius-lg: 12px;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 16px rgba(0,0,0,0.08);
+            --shadow-lg: 0 8px 30px rgba(0,0,0,0.12);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: "PingFang SC", "Microsoft YaHei", -apple-system, system-ui, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* 布局通用 */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        section { padding: 80px 0; }
+        
+        h2 { font-size: 32px; font-weight: 700; text-align: center; margin-bottom: 16px; letter-spacing: -0.5px; }
+        .section-desc { text-align: center; color: var(--text-light); max-width: 600px; margin: 0 auto 60px; font-size: 16px; }
+
+        /* 按钮 */
+        .btn {
+            display: inline-flex; justify-content: center; align-items: center;
+            padding: 10px 24px; border-radius: 6px; font-weight: 500; font-size: 15px;
+            text-decoration: none; transition: all 0.2s; cursor: pointer; border: 1px solid transparent;
+        }
+        .btn-primary { background: var(--primary-color); color: white; }
+        .btn-primary:hover { background: var(--primary-hover); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,82,217,0.3); }
+        .btn-outline { background: white; border-color: var(--border-color); color: var(--text-main); }
+        .btn-outline:hover { border-color: var(--primary-color); color: var(--primary-color); }
+        .btn-lg { padding: 14px 32px; font-size: 16px; border-radius: 8px; }
+
+        /* 导航栏 */
+        .navbar {
+            background: rgba(255,255,255,0.95);
+            backdrop-filter: blur(10px);
+            height: 72px;
+            position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+        .nav-inner {
+            height: 100%; display: flex; align-items: center; justify-content: space-between;
+        }
+        .logo { font-size: 20px; font-weight: 800; color: #000; display: flex; align-items: center; gap: 10px; text-decoration: none; }
+        .logo-icon {
+            width: 36px; height: 36px; background: var(--primary-color); border-radius: 8px;
+            display: flex; align-items: center; justify-content: center; color: white; font-size: 20px;
+        }
+        .nav-links { display: flex; gap: 32px; align-items: center; }
+        .nav-link { color: var(--text-light); text-decoration: none; font-size: 15px; font-weight: 500; transition: color 0.2s; }
+        .nav-link:hover { color: var(--primary-color); }
+        .user-menu { display: flex; align-items: center; gap: 16px; }
+        .tier-badge { background: #e5f0ff; color: var(--primary-color); padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; text-transform: uppercase; }
+        .tier-badge.vip { background: linear-gradient(135deg, #fff8e8 0%, #fff0c2 100%); color: #b98900; }
+
+        /* Hero 区域 */
+        .hero {
+            padding-top: 180px; padding-bottom: 120px;
+            background: radial-gradient(circle at 50% 0%, #f0f7ff 0%, #ffffff 60%);
+            text-align: center;
+        }
+        .hero-badge {
+            display: inline-block; background: #e5f0ff; color: var(--primary-color);
+            padding: 6px 16px; border-radius: 30px; font-size: 13px; font-weight: 600; margin-bottom: 24px;
+        }
+        .hero h1 {
+            font-size: 56px; line-height: 1.1; font-weight: 800; margin-bottom: 24px; color: #000;
+            background: linear-gradient(180deg, #1d1d1d 0%, #333 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .hero p { font-size: 20px; color: var(--text-light); max-width: 700px; margin: 0 auto 40px; }
+        .hero-btns { display: flex; gap: 16px; justify-content: center; }
+
+        /* 特性网格 */
+        .features { background: var(--bg-alt); }
+        .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; }
+        .feature-card {
+            background: white; padding: 40px; border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-sm); transition: transform 0.3s;
+        }
+        .feature-card:hover { transform: translateY(-5px); box-shadow: var(--shadow-md); }
+        .feature-icon {
+            width: 56px; height: 56px; background: #f0f7ff; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center; font-size: 24px; margin-bottom: 24px; color: var(--primary-color);
+        }
+        .feature-card h3 { font-size: 20px; margin-bottom: 12px; }
+        .feature-card p { color: var(--text-light); font-size: 15px; }
+
+        /* 在线演示 (原 Detect Card) */
+        .demo-section { background: white; }
+        .demo-wrapper {
+            max-width: 900px; margin: 0 auto;
+            background: white; border-radius: var(--radius-lg); border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-lg); overflow: hidden;
+        }
+        .demo-header { padding: 24px 32px; border-bottom: 1px solid var(--border-color); background: #fafafa; display: flex; justify-content: space-between; align-items: center; }
+        .demo-title { font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 8px; }
+        .demo-content { padding: 40px; }
+        
+        .upload-zone {
+            border: 2px dashed #dcdcdc; border-radius: var(--radius-md); background: #fafafa;
+            padding: 60px 0; text-align: center; cursor: pointer; transition: all 0.3s;
+        }
+        .upload-zone:hover { border-color: var(--primary-color); background: #f8fbff; }
+        .upload-icon { font-size: 48px; color: #cbd5e0; margin-bottom: 16px; }
+
+        /* 定价/版本对比 */
+        .pricing-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 30px; max-width: 1000px; margin: 0 auto; }
+        .pricing-card {
+            background: white; border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 40px;
+            position: relative;
+        }
+        .pricing-card.featured {
+            border-color: var(--primary-color); box-shadow: 0 0 0 1px var(--primary-color), var(--shadow-lg);
+            z-index: 1;
+        }
+        .pricing-badge {
+            position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+            background: var(--primary-color); color: white; padding: 4px 16px; border-radius: 20px; font-size: 12px; font-weight: 700;
+        }
+        .price-title { font-size: 24px; font-weight: 700; margin-bottom: 10px; }
+        .price-amount { font-size: 36px; font-weight: 800; margin-bottom: 24px; color: var(--text-main); }
+        .price-sub { font-size: 14px; color: var(--text-light); font-weight: 400; }
+        .feature-list { list-style: none; margin-bottom: 32px; }
+        .feature-list li {
+            padding: 10px 0; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; gap: 10px; color: var(--text-light);
+        }
+        .check-icon { color: var(--success-color); font-size: 18px; }
+
+        /* CTA */
+        .cta-section { background: #0052d9; color: white; text-align: center; }
+        .cta-section h2 { color: white; }
+        .cta-section p { color: rgba(255,255,255,0.8); }
+        .btn-white { background: white; color: var(--primary-color); }
+        .btn-white:hover { background: #f8f9fa; }
+
+        /* 页脚 */
+        footer { background: #1d1d1d; color: #8592a6; padding: 60px 0 30px; font-size: 14px; }
+        .footer-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 40px; margin-bottom: 40px; }
+        .footer-logo { color: white; font-size: 18px; font-weight: 700; margin-bottom: 16px; display: block; }
+        .footer-links h4 { color: white; margin-bottom: 16px; font-size: 16px; }
+        .footer-links ul { list-style: none; }
+        .footer-links li { margin-bottom: 10px; }
+        .footer-links a { color: #8592a6; text-decoration: none; transition: color 0.2s; }
+        .footer-links a:hover { color: white; }
+        
+        /* 结果展示样式保持兼容 */
+        .result-panel { display: none; margin-top: 20px; }
+        .result-header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid #f0f0f0; }
+        .status-badge { padding: 6px 16px; border-radius: 20px; font-weight: 600; font-size: 14px; }
+        .status-real { background: #e3f9e9; color: var(--success-color); }
+        .status-fake { background: #ffebeb; color: var(--danger-color); }
+        .status-warning { background: #fff8e8; color: var(--warning-color); }
+        
+        .progress-bg { height: 10px; background: #f0f0f0; border-radius: 5px; overflow: hidden; margin-top: 8px; }
+        .progress-fill { height: 100%; background: var(--success-color); border-radius: 5px; width: 0%; transition: width 1s ease; }
+        .progress-fill.fake { background: var(--danger-color); }
+        
+        .detail-kv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; background: #f8fbff; padding: 20px; border-radius: 8px; margin-top: 24px;}
+        .kv-item label { font-size: 12px; color: var(--text-light); display: block; margin-bottom: 4px; }
+        .kv-item div { font-weight: 600; font-size: 15px; }
+
+        @media (max-width: 768px) {
+            .hero h1 { font-size: 36px; }
+            .feature-grid, .pricing-grid, .footer-grid { grid-template-columns: 1fr; }
+            .nav-links { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container nav-inner">
+            <a href="/" class="logo">
+                <div class="logo-icon">V</div>
+                <span>Voice Detect Pro</span>
+            </a>
+            <div class="nav-links">
+                <a href="#features" class="nav-link">核心技术</a>
+                <a href="#demo" class="nav-link">在线演示</a>
+                <a href="#pricing" class="nav-link">企业方案</a>
+                
+                <div class="user-menu">
+                    {% if current_user.is_authenticated %}
+                        <div style="font-size: 14px; color: var(--text-main);">
+                            {{ current_user.username }}
+                            {% if current_user.role in ['vip', 'admin'] %}
+                                <span class="tier-badge vip">企业版</span>
+                            {% else %}
+                                <span class="tier-badge">基础版</span>
+                            {% endif %}
+                        </div>
+                        
+                        {% if current_user.role in ['vip', 'admin'] %}
+                            <a href="{{ url_for('platform.dashboard') }}" class="btn btn-primary" style="padding: 6px 16px; font-size: 13px;">进入控制台</a>
+                        {% endif %}
+                        
+                        {% if current_user.is_admin() %}
+                            <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline" style="padding: 6px 16px; font-size: 13px;">管理后台</a>
+                        {% endif %}
+                        
+                        <a href="{{ url_for('auth.logout') }}" class="nav-link" style="color: var(--text-light);">退出</a>
+                    {% else %}
+                        <a href="{{ url_for('auth.login') }}" class="nav-link">登录</a>
+                        <a href="{{ url_for('auth.register') }}" class="btn btn-primary" style="padding: 8px 20px;">免费注册</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="container">
+            <div class="hero-badge">✨ 全新一代 AI 语音安全防御引擎</div>
+            <h1>让声音回归真实<br>防御人工智能深度伪造</h1>
+            <p>融合 Wav2Vec2 深度表征与多维声学统计特征，Voice Detect Pro 为您提供毫秒级的 Deepfake 语音检测与声纹身份验证服务。</p>
+            <div class="hero-btns">
+                <a href="#demo" class="btn btn-primary btn-lg">立即体验检测</a>
+                <a href="#pricing" class="btn btn-outline btn-lg">探索企业方案</a>
+            </div>
+            
+            <div style="margin-top: 60px;">
+                <img src="https://via.placeholder.com/1000x500/f0f4f8/dbe5ea?text=Dashboard+Preview" 
+                     style="width: 100%; max-width: 1000px; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.1); border: 1px solid rgba(0,0,0,0.05);" 
+                     alt="Dashboard UI" 
+                     onerror="this.style.display='none'"> 
+                     <!-- 占位图，实际可换为应用截图 -->
+            </div>
+        </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="features">
+        <div class="container">
+            <h2>多维纵深防御体系</h2>
+            <p class="section-desc">针对机械合成、AI换声、重放攻击等多种复杂威胁场景，提供全方位的安全检测能力。</p>
+            
+            <div class="feature-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">🧠</div>
+                    <h3>深度学习引擎</h3>
+                    <p>基于 Facebook Wav2Vec2 预训练模型微调，精准捕捉 TTS 生成语音中的微观伪影与相位异常。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">📊</div>
+                    <h3>声学统计分析</h3>
+                    <p>通过 MFCC、频谱质心、过零率等传统物理特征分析，有效识别低质量合成与变声器攻击。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🔒</div>
+                    <h3>声纹身份验证</h3>
+                    <p>Tier 3 级生物认证，将语音内容检测与说话人身份验证结合，杜绝“真人代说”风险。</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Live Demo (Original Logic Wrapped) -->
+    <section id="demo" class="demo-section">
+        <div class="container">
+            <h2>在线检测体验</h2>
+            <p class="section-desc">上传一段音频，立即体验 AI 驱动的真伪鉴别能力。</p>
+            
+            <div class="demo-wrapper">
+                <div class="demo-header">
+                    <div class="demo-title">
+                        <span>🎙️ 音频检测控制台</span>
+                    </div>
+                    {% if current_user.is_authenticated %}
+                        <div class="tier-badge {{ 'vip' if current_user.role in ['vip','admin'] else '' }}">
+                            当前模式: {{ '完整深度检测' if current_user.role in ['vip','admin'] else '基础特征检测' }}
+                        </div>
+                    {% endif %}
+                </div>
+                
+                <div class="demo-content">
+                    {% if current_user.is_authenticated %}
+                        <!-- 这里的 ID 必须保留，供 JS 逻辑使用 -->
+                        <div class="upload-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+                            <div class="upload-icon">☁️</div>
+                            <h3 style="margin-bottom: 8px; font-weight: 500;">点击或拖拽音频文件到此处</h3>
+                            <p style="color: var(--text-light); font-size: 14px;">支持 WAV, MP3, M4A, FLAC (Max 20MB)</p>
+                            <input type="file" id="fileInput" hidden accept=".wav,.mp3,.m4a,.flac,.ogg">
+                        </div>
+                    {% else %}
+                        <div class="upload-zone" onclick="location.href='{{ url_for('auth.login') }}'">
+                            <div class="upload-icon">🔒</div>
+                            <h3 style="margin-bottom: 8px;">请登录后使用检测功能</h3>
+                            <p style="color: var(--text-light); font-size: 14px; margin-bottom: 24px;">注册账户即可免费体验基础检测，企业用户尊享深度分析</p>
+                            <a href="{{ url_for('auth.login') }}" class="btn btn-primary">立即登录 / 注册</a>
+                        </div>
+                    {% endif %}
+
+                    <!-- Loading -->
+                    <div id="loadingPanel" style="display: none; text-align: center; padding: 40px;">
+                        <div style="font-size: 40px; margin-bottom: 16px; animation: spin 1s infinite linear;">⏳</div>
+                        <h3 style="color: var(--primary-color);">正在进行云端分析...</h3>
+                        <p style="color: var(--text-light);">正在提取 MFCC 特征并进行神经网络推理</p>
+                    </div>
+
+                    <!-- Result Panel -->
+                    <div class="result-panel" id="resultPanel">
+                        <div class="result-header-row">
+                            <div style="display: flex; align-items: center; gap: 16px;">
+                                <div style="width: 48px; height: 48px; background: #f0f7ff; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 24px;">🎵</div>
+                                <div>
+                                    <div style="font-weight: 600; font-size: 16px;" id="resFileName">Filename.wav</div>
+                                    <div style="font-size: 13px; color: var(--text-light);" id="resTier">Detection Tier</div>
+                                </div>
+                            </div>
+                            <div id="resBadge" class="status-badge status-real">检测完成</div>
+                        </div>
+
+                        <div style="margin-bottom: 30px;">
+                            <div style="display: flex; justify-content: space-between; font-size: 14px; color: var(--text-light); margin-bottom: 8px;">
+                                <span id="scoreLabel">真实度置信度</span>
+                                <span id="scoreValue" style="font-weight: 700; color: var(--text-main);">0%</span>
+                            </div>
+                            <div class="progress-bg">
+                                <div class="progress-fill" id="progressBar"></div>
+                            </div>
+                        </div>
+
+                        <div class="detail-kv-grid">
+                            <div class="kv-item">
+                                <label>风险评级</label>
+                                <div id="resRiskLevel">LOW</div>
+                            </div>
+                            <div class="kv-item">
+                                <label>检测引擎</label>
+                                <div id="resEngine">Standard</div>
+                            </div>
+                            <div class="kv-item">
+                                <label>风险因子</label>
+                                <div id="resRiskFactor" style="font-weight: 400; font-size: 13px; color: var(--text-light);">无</div>
+                            </div>
+                        </div>
+
+                        <div id="identityRow" style="margin-top: 16px; padding: 12px 16px; background: #fff8e8; border-radius: 6px; border: 1px solid #ffeeba; display: none;">
+                            <span style="font-size: 14px; color: #856404;">🔐 <strong>身份验证用户：</strong> <span id="resIdentity">-</span></span>
+                        </div>
+
+                        <div style="margin-top: 30px; display: flex; justify-content: flex-end; gap: 16px;">
+                            <button onclick="resetDetect()" class="btn btn-outline" style="border: none; background: #f5f5f5;">重置检测</button>
+                            <a id="btnDownloadReport" href="#" target="_blank" class="btn btn-primary" style="display: none; background: #00a870; border-color: #00a870;">
+                                📄 下载取证报告
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pricing -->
+    <section id="pricing" style="background: var(--bg-alt);">
+        <div class="container">
+            <h2>选择适合您的方案</h2>
+            <p class="section-desc">灵活的订阅模式，满足个人开发者与企业大规模检测需求。</p>
+            
+            <div class="pricing-grid">
+                <!-- Free Plan -->
+                <div class="pricing-card">
+                    <h3 class="price-title">基础版</h3>
+                    <div class="price-amount">¥0 <span class="price-sub">/ 永久免费</span></div>
+                    <p style="color: var(--text-light); margin-bottom: 24px;">适合个人研究学习，体验基础音频伪造检测功能。</p>
+                    <ul class="feature-list">
+                        <li><span class="check-icon">✓</span> 基础 MFCC 特征检测</li>
+                        <li><span class="check-icon">✓</span> 单线程处理 (Tier 1)</li>
+                        <li><span class="check-icon">✓</span> 网页端手动上传</li>
+                        <li><span class="check-icon">✓</span> 基础检测结果展示</li>
+                    </ul>
+                    <a href="{{ url_for('auth.register') }}" class="btn btn-outline" style="width: 100%;">免费注册</a>
+                </div>
+
+                <!-- Enterprise Plan -->
+                <div class="pricing-card featured">
+                    <div class="pricing-badge">最受欢迎</div>
+                    <h3 class="price-title">企业版</h3>
+                    <div class="price-amount">咨询 <span class="price-sub">/ 定制化</span></div>
+                    <p style="color: var(--text-light); margin-bottom: 24px;">为企业提供金融级安全防御，支持大规模并发检测与 API 集成。</p>
+                    <ul class="feature-list">
+                        <li><span class="check-icon">✓</span> <strong>Wav2Vec2 深度模型 (Tier 2)</strong></li>
+                        <li><span class="check-icon">✓</span> <strong>声纹身份验证 (Tier 3)</strong></li>
+                        <li><span class="check-icon">✓</span> PDF 取证报告生成</li>
+                        <li><span class="check-icon">✓</span> REST API 批量调用接口</li>
+                        <li><span class="check-icon">✓</span> 7x24小时 专属技术支持</li>
+                    </ul>
+                    <button onclick="alert('请联系销售团队：sales@voicedetect.pro\n电话：400-123-4567')" class="btn btn-primary" style="width: 100%;">联系升级企业版</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="cta-section">
+        <div class="container">
+            <h2>准备好提升您的语音业务安全性了吗？</h2>
+            <p style="margin-bottom: 32px; font-size: 18px;">立即接入 Voice Detect Pro，为您构筑坚不可摧的音频防火墙。</p>
+            <a href="{{ url_for('auth.register') }}" class="btn btn-white btn-lg">免费开始使用</a>
+        </div>
+    </section>
+
+    <footer>
+        <div class="container">
+            <div class="footer-grid">
+                <div>
+                    <span class="footer-logo">Voice Detect Pro</span>
+                    <p>专注于 AI 音频深度伪造检测技术的研究与应用，致力于构建可信赖的数字声音世界。</p>
+                </div>
+                <div class="footer-links">
+                    <h4>产品</h4>
+                    <ul>
+                        <li><a href="#features">核心功能</a></li>
+                        <li><a href="#pricing">定价方案</a></li>
+                        <li><a href="#">API 文档</a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <h4>支持</h4>
+                    <ul>
+                        <li><a href="#">帮助中心</a></li>
+                        <li><a href="#">检测指南</a></li>
+                        <li><a href="#">服务状态</a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <h4>关于</h4>
+                    <ul>
+                        <li><a href="#">关于我们</a></li>
+                        <li><a href="#">联系方式</a></li>
+                        <li><a href="#">隐私政策</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div style="border-top: 1px solid #2d2d2d; padding-top: 30px; text-align: center;">
+                © 2025 Voice Detect Pro Security Lab. All rights reserved.
+            </div>
+        </div>
+    </footer>
+
+    <!-- JavaScript Logic (Preserved & Adapted) -->
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const dropZone = document.getElementById('dropZone');
+        
+        if (dropZone) {
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.style.borderColor = 'var(--primary-color)';
+                dropZone.style.background = '#f0f7ff';
+            });
+            
+            dropZone.addEventListener('dragleave', (e) => {
+                e.preventDefault();
+                dropZone.style.borderColor = '#dcdcdc';
+                dropZone.style.background = '#fafafa';
+            });
+            
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.style.borderColor = '#dcdcdc';
+                dropZone.style.background = '#fafafa';
+                const files = e.dataTransfer.files;
+                if(files.length) handleFile(files[0]);
+            });
+            
+            fileInput.addEventListener('change', (e) => {
+                if(e.target.files.length) handleFile(e.target.files[0]);
+            });
+        }
+
+        function handleFile(file) {
+            // UI Switch
+            document.getElementById('dropZone').style.display = 'none';
+            document.getElementById('resultPanel').style.display = 'none';
+            document.getElementById('loadingPanel').style.display = 'block';
+
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+            const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+
+            fetch('/upload', { 
+                method: 'POST', 
+                body: formData,
+                headers: {
+                    'X-CSRFToken': csrfToken
+                }
+            })
+                .then(res => res.json())
+                .then(data => {
+                    document.getElementById('loadingPanel').style.display = 'none';
+                    document.getElementById('resultPanel').style.display = 'block';
+                    renderResult(file.name, data);
+                })
+                .catch(err => {
+                    document.getElementById('loadingPanel').style.display = 'none';
+                    document.getElementById('dropZone').style.display = 'block';
+                    alert('上传或网络失败: ' + err.message);
+                });
+        }
+
+        function renderResult(filename, data) {
+            if(data.error) {
+                alert(data.error);
+                resetDetect();
+                return;
+            }
+
+            // Fill Data
+            document.getElementById('resFileName').innerText = filename;
+            const isTier2 = data.detection_tier === 'tier2' || data.detection_tier === 'tier3';
+            document.getElementById('resTier').innerText = isTier2 ? '企业级深度学习检测 (Tier 2/3)' : '基础统计特征检测 (Tier 1)';
+            document.getElementById('resEngine').innerText = data.detection_tier === 'tier1' ? 'MFCC Statistics' : 'Wav2Vec2 + MFCC';
+
+            const isFake = data.result.is_fake;
+            
+            // Badge & Progress
+            const badge = document.getElementById('resBadge');
+            const bar = document.getElementById('progressBar');
+            const label = document.getElementById('scoreLabel');
+            const val = document.getElementById('scoreValue');
+
+            if(isFake) {
+                // 伪造
+                badge.className = 'status-badge status-fake';
+                badge.innerText = '⚠️ 疑似伪造';
+                bar.className = 'progress-fill fake';
+                label.innerText = '伪造置信度';
+                
+                let prob = data.result.fake_probability !== undefined ? data.result.fake_probability : data.result.confidence;
+                val.innerText = (prob * 100).toFixed(1) + '%';
+                setTimeout(() => bar.style.width = (prob * 100) + '%', 100);
+            } else {
+                if (data.result.is_verify_fail) {
+                    // 真实但声纹不符
+                    badge.className = 'status-badge status-warning';
+                    badge.innerText = '⭕ 身份不符 (非本人)';
+                    bar.className = 'progress-fill';
+                    bar.style.backgroundColor = 'var(--warning-color)';
+                    
+                    label.innerText = '声纹匹配度';
+                    // 尝试提取相似度
+                    let simStr = '0%';
+                    if(data.result.risk_factors) {
+                        data.result.risk_factors.forEach(f => {
+                             if(f.includes('相似度')) {
+                                 const match = f.match(/相似度:\s*([\d\.]+)/);
+                                 if(match) simStr = (parseFloat(match[1]) * 100).toFixed(1) + '%';
+                             }
+                        });
+                    }
+                    val.innerText = simStr;
+                    setTimeout(() => bar.style.width = simStr, 100);
+
+                } else {
+                    // 真实
+                    badge.className = 'status-badge status-real';
+                    badge.innerText = data.result.is_verify_passed ? '✅ 身份确认 (本人)' : '✅ 真实语音';
+                    
+                    bar.className = 'progress-fill';
+                    bar.style.backgroundColor = 'var(--success-color)';
+                    
+                    label.innerText = '真实置信度';
+                    let prob = data.result.real_probability !== undefined ? data.result.real_probability : data.result.confidence;
+                    val.innerText = (prob * 100).toFixed(1) + '%';
+                    setTimeout(() => bar.style.width = (prob * 100) + '%', 100);
+                }
+            }
+
+            // Details
+            document.getElementById('resRiskLevel').innerText = data.result.risk_level ? data.result.risk_level.toUpperCase() : '-';
+            
+            let factors = '无明显风险';
+            if(data.result.risk_factors && data.result.risk_factors.length > 0) {
+                factors = data.result.risk_factors.join(', ');
+            }
+            document.getElementById('resRiskFactor').innerText = factors;
+
+            // Report Download
+            const btnReport = document.getElementById('btnDownloadReport');
+            if(data.report_url) {
+                btnReport.href = data.report_url;
+                btnReport.style.display = 'inline-flex';
+            } else {
+                btnReport.style.display = 'none';
+            }
+
+            // Identity
+            const identityRow = document.getElementById('identityRow');
+            if(data.matched_identity) {
+                document.getElementById('resIdentity').innerText = data.matched_identity;
+                identityRow.style.display = 'block';
+            } else {
+                identityRow.style.display = 'none';
+            }
+        }
+
+        function resetDetect() {
+            document.getElementById('resultPanel').style.display = 'none';
+            document.getElementById('dropZone').style.display = 'block';
+            document.getElementById('fileInput').value = '';
+            document.getElementById('progressBar').style.width = '0%';
+        }
+    </script>
+</body>
+</html>

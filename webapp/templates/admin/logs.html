@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>审计日志 - Voice Detect Pro</title>
+    <style>
+        :root {
+            --primary-color: #0052d9;
+            --bg-color: #f7f8fa;
+            --card-bg: #ffffff;
+            --text-main: #1d1d1d;
+            --text-secondary: #5f646b;
+            --border-color: #dcdcdc;
+            --success-color: #00a870;
+            --danger-color: #e34d59;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+        }
+
+        .navbar {
+            background: #fff;
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 40px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+            position: fixed;
+            width: 100%;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .logo { font-size: 18px; font-weight: 700; color: #000; display: flex; align-items: center; gap: 8px; }
+        .logo-icon { width: 28px; height: 28px; background: var(--primary-color); border-radius: 4px; color: white; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+
+        .nav-links a { text-decoration: none; color: var(--text-secondary); font-size: 14px; margin-left: 24px; transition: color 0.2s; }
+        .nav-links a:hover, .nav-links a.active { color: var(--primary-color); font-weight: 500; }
+
+        .container {
+            margin-top: 64px;
+            padding: 40px;
+            max-width: 1400px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        h2 { font-size: 24px; margin-bottom: 24px; font-weight: 600; }
+
+        .section-card {
+            background: var(--card-bg);
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            overflow: hidden;
+            margin-bottom: 32px;
+        }
+
+        .card-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid #eef0f2;
+        }
+        .card-title { font-size: 16px; font-weight: 600; }
+
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { padding: 14px 24px; text-align: left; border-bottom: 1px solid #f2f3f5; font-size: 14px; }
+        .table th { background: #fafafa; color: var(--text-secondary); font-weight: 600; }
+        .table tr:last-child td { border-bottom: none; }
+        
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+        .badge-fake { background: #ffebeb; color: var(--danger-color); }
+        .badge-real { background: #e3f9e9; color: var(--success-color); }
+        .badge-detection { background: #e5f0ff; color: var(--primary-color); }
+        
+        .pagination { display: flex; justify-content: center; padding: 20px; gap: 8px; }
+        .page-link { padding: 6px 14px; border: 1px solid var(--border-color); border-radius: 4px; text-decoration: none; color: var(--text-main); font-size: 14px; }
+        .page-link.active { background: var(--primary-color); color: white; border-color: var(--primary-color); }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo">
+            <div class="logo-icon">M</div>
+            <span>管理控制台</span>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('admin.dashboard') }}">仪表盘</a>
+            <a href="{{ url_for('admin.users') }}">用户管理</a>
+            <a href="{{ url_for('admin.logs') }}" class="active">审计日志</a>
+            <span style="border-left: 1px solid #ddd; margin: 0 12px; height: 16px; display: inline-block; vertical-align: middle;"></span>
+            <a href="{{ url_for('index') }}">返回前台</a>
+            <a href="{{ url_for('auth.logout') }}">退出</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <h2>全站审计日志</h2>
+
+        <!-- 筛选区域 -->
+        <div class="section-card" style="padding: 20px; margin-bottom: 20px;">
+            <form method="GET" action="{{ url_for('admin.logs') }}" style="display: flex; gap: 15px; flex-wrap: wrap; align-items: center;">
+                <div>
+                    <input type="text" name="username" placeholder="用户名" value="{{ request.args.get('username', '') }}" 
+                           style="padding: 6px 10px; border: 1px solid #dcdcdc; border-radius: 4px; width: 120px;">
+                </div>
+                
+                <div>
+                    <select name="action" style="padding: 6px 10px; border: 1px solid #dcdcdc; border-radius: 4px;">
+                        <option value="all">所有动作</option>
+                        <option value="detection" {% if request.args.get('action') == 'detection' %}selected{% endif %}>检测 (Detection)</option>
+                        <option value="login" {% if request.args.get('action') == 'login' %}selected{% endif %}>登录 (Login)</option>
+                        <option value="logout" {% if request.args.get('action') == 'logout' %}selected{% endif %}>登出 (Logout)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <select name="result" style="padding: 6px 10px; border: 1px solid #dcdcdc; border-radius: 4px;">
+                        <option value="all">所有结果</option>
+                        <option value="real" {% if request.args.get('result') == 'real' %}selected{% endif %}>真实 (Real)</option>
+                        <option value="fake" {% if request.args.get('result') == 'fake' %}selected{% endif %}>伪造 (Fake)</option>
+                        <option value="suspicious" {% if request.args.get('result') == 'suspicious' %}selected{% endif %}>可疑 (Suspicious)</option>
+                    </select>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 5px;">
+                    <span style="font-size: 13px; color: #666;">时间:</span>
+                    <input type="date" name="start_date" value="{{ request.args.get('start_date', '') }}" style="padding: 6px 10px; border: 1px solid #dcdcdc; border-radius: 4px;">
+                    <span>-</span>
+                    <input type="date" name="end_date" value="{{ request.args.get('end_date', '') }}" style="padding: 6px 10px; border: 1px solid #dcdcdc; border-radius: 4px;">
+                </div>
+
+                <div>
+                    <input type="text" name="keyword" placeholder="文件名/IP/详情" value="{{ request.args.get('keyword', '') }}" 
+                           style="padding: 6px 10px; border: 1px solid #dcdcdc; border-radius: 4px; width: 150px;">
+                </div>
+
+                <div>
+                    <button type="submit" style="background: var(--primary-color); color: white; border: none; padding: 6px 16px; border-radius: 4px; cursor: pointer;">筛选</button>
+                    <a href="{{ url_for('admin.logs') }}" style="margin-left: 10px; font-size: 14px; text-decoration: none; color: var(--text-secondary);">重置</a>
+                </div>
+            </form>
+        </div>
+
+        <div class="section-card">
+            <div class="card-header">
+                <span class="card-title">系统操作记录</span>
+            </div>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>时间</th>
+                        <th>执行用户</th>
+                        <th>动作类型</th>
+                        <th>对象/文件名</th>
+                        <th>检测结果</th>
+                        <th>置信度</th>
+                        <th>来源 IP</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td style="color: #999;">#{{ log.id }}</td>
+                        <td>{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                        <td style="font-weight: 500;">{{ log.user.username if log.user else '匿名' }}</td>
+                        <td>
+                            {% if log.action == 'detection' %}
+                                <span class="badge badge-detection">检测</span>
+                            {% elif log.action == 'login' %}
+                                <span style="color: #00a870;">登录</span>
+                            {% elif log.action == 'logout' %}
+                                <span style="color: #666;">登出</span>
+                            {% else %}
+                                {{ log.action }}
+                            {% endif %}
+                        </td>
+                        <td>{{ log.filename or '-' }}</td>
+                        <td>
+                            {% if log.result == 'fake' %}
+                                <span class="badge badge-fake">伪造</span>
+                            {% elif log.result == 'suspicious' %}
+                                <span class="badge" style="background: #fff8e6; color: #b7791f;">可疑</span>
+                            {% elif log.result == 'real' %}
+                                <span class="badge badge-real">真实</span>
+                            {% else %}
+                                {{ log.result or '-' }}
+                            {% endif %}
+                        </td>
+                        <td>{{ '%.1f%%' % (log.confidence * 100) if log.confidence else '-' }}</td>
+                        <td style="font-family: monospace; font-size: 13px;">{{ log.ip_address or '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            {% if pagination.pages > 1 %}
+            <div class="pagination">
+                {% for page in pagination.iter_pages() %}
+                    {% if page %}
+                        <a href="{{ url_for('admin.logs', page=page) }}" class="page-link {% if page == pagination.page %}active{% endif %}">{{ page }}</a>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</body>
+</html>

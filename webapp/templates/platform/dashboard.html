@@ -1,0 +1,127 @@
+{% extends "platform/base.html" %}
+
+{% block content %}
+<div class="top-bar">
+    <h1 class="page-title">仪表盘</h1>
+    <div class="actions">
+        <form method="GET" action="{{ url_for('platform.dashboard') }}" style="display: flex; gap: 10px; align-items: center;">
+            <label style="font-size: 14px; color: #666;">筛选:</label>
+            <select name="member_id" onchange="this.form.submit()" style="padding: 6px 12px; border: 1px solid #dcdcdc; border-radius: 4px; outline: none;">
+                <option value="">全部成员</option>
+                <option value="{{ current_user.id }}" {% if selected_member_id == current_user.id %}selected{% endif %}>{{ current_user.username }} (我)</option>
+                {% for member in team_members %}
+                <option value="{{ member.id }}" {% if selected_member_id == member.id %}selected{% endif %}>{{ member.username }}</option>
+                {% endfor %}
+            </select>
+            
+            <select name="result_type" onchange="this.form.submit()" style="padding: 6px 12px; border: 1px solid #dcdcdc; border-radius: 4px; outline: none;">
+                <option value="">全部结果</option>
+                <option value="fake" {% if selected_result_type == 'fake' %}selected{% endif %}>伪造 (Fake)</option>
+                <option value="suspicious" {% if selected_result_type == 'suspicious' %}selected{% endif %}>可疑 (Suspicious)</option>
+                <option value="real" {% if selected_result_type == 'real' %}selected{% endif %}>真实 (Real)</option>
+            </select>
+        </form>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 24px;">
+    <!-- ... stats cards ... -->
+    <div class="card" style="margin-bottom: 0; display: flex; align-items: center; gap: 16px;">
+        <div style="width: 48px; height: 48px; background: #e3f9e9; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px;">
+            📊
+        </div>
+        <div>
+            <div style="font-size: 24px; font-weight: 600;">{{ total_scans }}</div>
+            <div style="color: #666; font-size: 14px;">总检测次数</div>
+        </div>
+    </div>
+    <div class="card" style="margin-bottom: 0; display: flex; align-items: center; gap: 16px;">
+        <div style="width: 48px; height: 48px; background: #ffebeb; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px;">
+            ⚠️
+        </div>
+        <div>
+            <div style="font-size: 24px; font-weight: 600;">{{ fake_detected }}</div>
+            <div style="color: #666; font-size: 14px;">拦截伪造攻击</div>
+        </div>
+    </div>
+    <div class="card" style="margin-bottom: 0; display: flex; align-items: center; gap: 16px;">
+        <div style="width: 48px; height: 48px; background: #e5f0ff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px;">
+            👥
+        </div>
+        <div>
+            <div style="font-size: 24px; font-weight: 600;">{{ team_members|length + 1 }}</div>
+            <div style="color: #666; font-size: 14px;">团队成员</div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3 style="font-size: 16px;">最近检测记录</h3>
+        <span style="font-size: 12px; color: #999;">显示最近 20 条</span>
+    </div>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>检测时间</th>
+                <th>操作成员</th>
+                <th>文件名</th>
+                <th>检测结果</th>
+                <th>置信度</th>
+                <th>检测引擎</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in recent_logs %}
+            <tr>
+                <td>{{ log.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <span style="width: 24px; height: 24px; background: #f0f2f5; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #666;">
+                            {{ log.user.username[0]|upper }}
+                        </span>
+                        {{ log.user.username }}
+                        {% if log.user_id == current_user.id %}
+                        <span style="font-size: 10px; color: #999;">(我)</span>
+                        {% endif %}
+                    </div>
+                </td>
+                <td>{{ log.filename }}</td>
+                <td>
+                    {% if log.result == 'fake' %}
+                    <span class="status-tag tag-fake">伪造</span>
+                    {% elif log.result == 'suspicious' %}
+                    <span class="status-tag" style="background: #fff8e6; color: #b7791f;">可疑 (非本人)</span>
+                    {% else %}
+                    <span class="status-tag tag-real">真实</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if log.confidence %}
+                    {{ "%.2f"|format(log.confidence * 100) }}%
+                    {% else %}
+                    -
+                    {% endif %}
+                </td>
+                <td>
+                    {% if log.detection_tier == 'tier2' %}
+                    <span>深度学习</span>
+                    {% elif log.detection_tier == 'tier3' %}
+                    <span>声纹验证</span>
+                    {% else %}
+                    <span style="color: #999;">快速检测</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6" style="text-align: center; padding: 40px; color: #999;">
+                    暂无检测记录
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

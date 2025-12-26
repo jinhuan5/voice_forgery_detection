@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>声纹管理 - Voice Detect Pro</title>
+    <style>
+        :root {
+            --primary-color: #0052d9;
+            --bg-color: #f7f8fa;
+            --card-bg: #ffffff;
+            --text-main: #1d1d1d;
+            --text-secondary: #5f646b;
+            --border-color: #dcdcdc;
+            --success-color: #00a870;
+            --danger-color: #e34d59;
+            --warning-color: #ed7b2f;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+        }
+
+        .navbar {
+            background: #fff;
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 40px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+            position: fixed;
+            width: 100%;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .logo { font-size: 18px; font-weight: 700; color: #000; display: flex; align-items: center; gap: 8px; }
+        .logo-icon { width: 28px; height: 28px; background: var(--primary-color); border-radius: 4px; color: white; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+
+        .nav-links a { text-decoration: none; color: var(--text-secondary); font-size: 14px; margin-left: 24px; transition: color 0.2s; }
+        .nav-links a:hover, .nav-links a.active { color: var(--primary-color); font-weight: 500; }
+
+        .container {
+            margin-top: 64px;
+            padding: 40px;
+            max-width: 900px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        .page-header { margin-bottom: 30px; }
+        h2 { font-size: 24px; font-weight: 600; margin-bottom: 8px; }
+        .subtitle { color: var(--text-secondary); font-size: 14px; }
+
+        .content-card {
+            background: var(--card-bg);
+            border-radius: 8px;
+            padding: 40px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            text-align: center;
+        }
+        
+        .status-icon { font-size: 48px; margin-bottom: 20px; display: block; }
+        
+        .status-registered { color: var(--success-color); }
+        .status-unregistered { color: var(--text-secondary); opacity: 0.5; }
+
+        .info-box {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 6px;
+            margin: 20px auto;
+            max-width: 600px;
+            text-align: left;
+        }
+        
+        .info-row { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; }
+        
+        .upload-area {
+            border: 2px dashed #dcdcdc;
+            padding: 40px;
+            border-radius: 8px;
+            margin-top: 30px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .upload-area:hover { border-color: var(--primary-color); background: #f0f7ff; }
+
+        .alert {
+            padding: 12px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        .alert-success { background: #e3f9e9; color: var(--success-color); }
+        .alert-error { background: #ffebeb; color: var(--danger-color); }
+
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo">
+            <div class="logo-icon">V</div>
+            <span>Voice Detect Pro</span>
+        </div>
+        <div class="nav-links">
+            {% if not current_user.parent_id %}
+            <a href="{{ url_for('index') }}">首页</a>
+            {% endif %}
+            {% if current_user.is_admin() %}
+                <a href="{{ url_for('admin.dashboard') }}">管理后台</a>
+            {% endif %}
+            <a href="{{ url_for('voiceprint.index') }}" class="active">声纹管理</a>
+            {% if current_user.parent_id %}
+                <a href="{{ url_for('platform.workspace') }}">返回</a>
+            {% else %}
+                <a href="{{ url_for('auth.logout') }}">退出</a>
+            {% endif %}
+        </div>
+    </nav>
+
+    <div class="container">
+        
+        <div class="page-header">
+            <h2>我的声纹身份</h2>
+            <div class="subtitle">管理您的声纹基准数据，用于 Tier 3 身份验证</div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <div class="content-card">
+            {% if voiceprint %}
+                <div class="status-icon status-registered">✅</div>
+                <h3 style="margin-bottom: 10px;">已注册声纹身份</h3>
+                <p style="color: #666; font-size: 14px;">您已具备 Tier 3 身份验证资格</p>
+                
+                <div class="info-box">
+                    <div class="info-row">
+                        <span class="info-label">用户 ID</span>
+                        <span class="info-val">#{{ current_user.id }} ({{ current_user.username }})</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">基准样本</span>
+                        <span class="info-val">{{ voiceprint.sample_filename }}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">注册时间</span>
+                        <span class="info-val">{{ voiceprint.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                    </div>
+                </div>
+                
+                <form action="{{ url_for('voiceprint.delete') }}" method="POST" onsubmit="return confirm('确定要删除您的声纹身份吗？删除后将失去 Tier 3 验证资格。');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn-delete" style="background: #fff; border: 1px solid var(--danger-color); color: var(--danger-color); padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 14px; margin-top: 15px;">
+                        🗑️ 删除我的声纹身份
+                    </button>
+                </form>
+            {% else %}
+                <div class="status-icon status-unregistered">🎙️</div>
+                <h3 style="margin-bottom: 10px;">尚未注册声纹</h3>
+                <p style="color: #666; font-size: 14px; max-width: 500px; margin: 0 auto;">
+                    请上传一段您的真实语音（建议 5-10 秒）作为基准。<br>
+                    注册后，由于企业级安全策略，您的所有检测将增加“声纹比对”环节。
+                </p>
+
+                <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+                    <div style="font-size: 24px; margin-bottom: 10px;">☁️</div>
+                    <div style="font-weight: 500;">点击上传基准语音</div>
+                    <div style="font-size: 12px; color: #999; margin-top: 5px;">支持 WAV, MP3, M4A</div>
+                </div>
+            {% endif %}
+
+            <form action="{{ url_for('voiceprint.register') }}" method="POST" enctype="multipart/form-data" id="uploadForm" style="display: none;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="file" name="file" id="fileInput" accept=".wav,.mp3,.m4a,.flac,.ogg" onchange="document.getElementById('uploadForm').submit()">
+            </form>
+        </div>
+
+    </div>
+</body>
+</html>

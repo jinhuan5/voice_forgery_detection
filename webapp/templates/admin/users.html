@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户管理 - Voice Detect Pro</title>
+    <style>
+        :root {
+            --primary-color: #0052d9;
+            --bg-color: #f7f8fa;
+            --card-bg: #ffffff;
+            --text-main: #1d1d1d;
+            --text-secondary: #5f646b;
+            --border-color: #dcdcdc;
+            --success-color: #00a870;
+            --warning-color: #b98900;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+        }
+
+        .navbar {
+            background: #fff;
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 40px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+            position: fixed;
+            width: 100%;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .logo { font-size: 18px; font-weight: 700; color: #000; display: flex; align-items: center; gap: 8px; }
+        .logo-icon { width: 28px; height: 28px; background: var(--primary-color); border-radius: 4px; color: white; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+
+        .nav-links a { text-decoration: none; color: var(--text-secondary); font-size: 14px; margin-left: 24px; transition: color 0.2s; }
+        .nav-links a:hover, .nav-links a.active { color: var(--primary-color); font-weight: 500; }
+
+        .container {
+            margin-top: 64px;
+            padding: 40px;
+            max-width: 1400px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        h2 { font-size: 24px; margin-bottom: 24px; font-weight: 600; }
+
+        .section-card {
+            background: var(--card-bg);
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            overflow: hidden;
+            margin-bottom: 32px;
+        }
+
+        .card-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid #eef0f2;
+        }
+        .card-title { font-size: 16px; font-weight: 600; }
+
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { padding: 14px 24px; text-align: left; border-bottom: 1px solid #f2f3f5; font-size: 14px; }
+        .table th { background: #fafafa; color: var(--text-secondary); font-weight: 600; }
+        .table tr:last-child td { border-bottom: none; }
+        
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+        .badge-user { background: #eef0f2; color: var(--text-secondary); }
+        .badge-vip { background: #fff8e8; color: var(--warning-color); }
+        .badge-admin { background: #e5f0ff; color: var(--primary-color); }
+
+        .action-select { padding: 4px 8px; border: 1px solid #dcdcdc; border-radius: 4px; font-size: 13px; }
+        .btn-mini { padding: 5px 12px; font-size: 12px; border: none; background: var(--primary-color); color: white; border-radius: 4px; cursor: pointer; }
+        .btn-mini:hover { background: #003cab; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo">
+            <div class="logo-icon">M</div>
+            <span>管理控制台</span>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('admin.dashboard') }}">仪表盘</a>
+            <a href="{{ url_for('admin.users') }}" class="active">用户管理</a>
+            <a href="{{ url_for('admin.logs') }}">审计日志</a>
+            <span style="border-left: 1px solid #ddd; margin: 0 12px; height: 16px; display: inline-block; vertical-align: middle;"></span>
+            <a href="{{ url_for('index') }}">返回前台</a>
+            <a href="{{ url_for('auth.logout') }}">退出</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- Flash Messages Area -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div style="margin-bottom: 24px;">
+                {% for category, message in messages %}
+                    <div style="padding: 12px 16px; border-radius: 4px; margin-bottom: 12px; font-size: 14px; 
+                        background: {% if category == 'success' %}#e3f9e9{% elif category == 'error' %}#ffebeb{% else %}#eef0f2{% endif %}; 
+                        color: {% if category == 'success' %}#00a870{% elif category == 'error' %}#e34d59{% else %}#5f646b{% endif %};
+                        border: 1px solid {% if category == 'success' %}#c6f3d7{% elif category == 'error' %}#ffccd0{% else %}#dcdcdc{% endif %};">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <h2>用户管理</h2>
+
+        <div class="section-card">
+            <div class="card-header">
+                <span class="card-title">系统用户列表</span>
+            </div>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>用户名</th>
+                        <th>角色权限</th>
+                        <th>注册时间</th>
+                        <th>管理操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in users %}
+                    <tr>
+                        <td>#{{ user.id }}</td>
+                        <td style="font-weight: 500;">{{ user.username }}</td>
+                        <td>
+                            {% if user.role == 'admin' %}
+                                <span class="badge badge-admin">管理员</span>
+                            {% elif user.role == 'vip' %}
+                                <span class="badge badge-vip">企业版</span>
+                            {% elif user.parent_id %}
+                                <span class="badge" style="background: #e3f9e9; color: #00a870;">企业成员</span>
+                            {% else %}
+                                <span class="badge badge-user">基础版</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ user.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            <form method="POST" action="{{ url_for('admin.update_role', user_id=user.id) }}" style="display:inline-flex; gap: 8px;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <select name="role" class="action-select">
+                                    <option value="user" {% if user.role == 'user' %}selected{% endif %}>User</option>
+                                    <option value="vip" {% if user.role == 'vip' %}selected{% endif %}>VIP</option>
+                                    <option value="admin" {% if user.role == 'admin' %}selected{% endif %}>Admin</option>
+                                </select>
+                                <button type="submit" class="btn-mini">更新</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</body>
+</html>

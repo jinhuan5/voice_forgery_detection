@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>企业语音考勤系统 - Enterprise Voice Attendance</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        body {
+            background-color: #f0f2f5;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .attendance-card {
+            background: white;
+            width: 100%;
+            max-width: 400px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            overflow: hidden;
+            text-align: center;
+        }
+        .header {
+            background: #0051a2;
+            color: white;
+            padding: 30px 20px;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 600;
+        }
+        .header p {
+            margin: 8px 0 0;
+            opacity: 0.8;
+            font-size: 14px;
+        }
+        .content {
+            padding: 30px 20px;
+        }
+        .time-display {
+            font-size: 48px;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 10px;
+            font-variant-numeric: tabular-nums;
+        }
+        .date-display {
+            color: #666;
+            margin-bottom: 30px;
+        }
+        .record-btn {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: #0071e3;
+            border: none;
+            color: white;
+            font-size: 32px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,113,227,0.3);
+            transition: transform 0.2s, background 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+        }
+        .record-btn:active {
+            transform: scale(0.95);
+            background: #005bb5;
+        }
+        .status-message {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+        }
+        .status-success {
+            background: #e6f4ea;
+            color: #1e8e3e;
+            border: 1px solid #ceead6;
+        }
+        .status-error {
+            background: #fce8e6;
+            color: #d93025;
+            border: 1px solid #fad2cf;
+        }
+        .hidden-input {
+            display: none;
+        }
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="attendance-card">
+    <div class="header">
+        <h1>智安科技</h1>
+        <p>企业语音考勤系统</p>
+    </div>
+    
+    <div class="content">
+        <div class="time-display" id="clock">00:00:00</div>
+        <div class="date-display" id="date">2023年1月1日 星期一</div>
+        
+        <div style="position: relative;">
+            <button class="record-btn" onclick="document.getElementById('audioInput').click()">
+                🎙️
+            </button>
+            <p style="color: #666; font-size: 14px;">点击录音打卡</p>
+        </div>
+
+        <input type="file" id="audioInput" class="hidden-input" accept="audio/*" onchange="handleUpload(this)">
+
+        <div id="statusMessage" class="status-message"></div>
+    </div>
+</div>
+
+<script>
+    // 时钟功能
+    function updateTime() {
+        const now = new Date();
+        document.getElementById('clock').textContent = now.toLocaleTimeString('en-GB');
+        document.getElementById('date').textContent = now.toLocaleDateString('zh-CN', { 
+            year: 'numeric', 
+            month: 'long', 
+            day: 'numeric', 
+            weekday: 'long' 
+        });
+    }
+    setInterval(updateTime, 1000);
+    updateTime();
+
+    // 上传处理
+    function handleUpload(input) {
+        const file = input.files[0];
+        if (!file) return;
+
+        const statusDiv = document.getElementById('statusMessage');
+        const btn = document.querySelector('.record-btn');
+        
+        // 显示加载状态
+        btn.innerHTML = '<div class="loading"></div>';
+        statusDiv.style.display = 'none';
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        fetch('/upload', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            btn.innerHTML = '🎙️';
+            statusDiv.style.display = 'block';
+            
+            if (data.success) {
+                const riskLevel = data.risk_level || 'MEDIUM';
+                const isFake = data.result.is_fake;
+                
+                if (riskLevel === 'LOW' && !isFake) {
+                    const transcription = data.transcription || "无法识别语音内容";
+                    const intentData = data.intent_data || {};
+                    
+                    // 检查是否提取到了有效的姓名
+                    if (intentData.valid && intentData.type === 'attendance' && intentData.name) {
+                        // 成功场景：两步验证都通过
+                        statusDiv.className = 'status-message status-success';
+                        statusDiv.innerHTML = `
+                            <div style="margin-bottom:8px; border-bottom:1px solid rgba(0,0,0,0.1); padding-bottom:8px;">
+                                <strong>✅ 步骤1: 活体检测通过</strong><br>
+                                <span style="font-size:12px; opacity:0.8">环境安全，无伪造痕迹</span>
+                            </div>
+                            <div>
+                                <strong>✅ 步骤2: 身份识别成功</strong><br>
+                                <span style="font-size:12px">识别内容: "${transcription}"</span><br>
+                                <span style="font-size:12px">确认身份: <strong>${intentData.name}</strong> (工号: 8023)</span><br>
+                                <span style="font-size:12px; color:#1e8e3e; font-weight:bold;">打卡时间: ${new Date().toLocaleTimeString()}</span>
+                            </div>
+                        `;
+                    } else {
+                        // 失败场景：内容不符
+                        statusDiv.className = 'status-message status-error';
+                        statusDiv.innerHTML = `
+                            <div style="margin-bottom:8px; border-bottom:1px solid rgba(0,0,0,0.1); padding-bottom:8px;">
+                                <strong>✅ 步骤1: 活体检测通过</strong><br>
+                                <span style="font-size:12px; opacity:0.8">环境安全，无伪造痕迹</span>
+                            </div>
+                            <div style="opacity:0.8">
+                                <strong>❌ 步骤2: 身份识别失败</strong><br>
+                                <span style="font-size:12px">识别内容: "${transcription}"</span><br>
+                                <span style="font-size:12px; color:#dc3545;">原因: 未识别到有效姓名，请说"我是XXX"</span>
+                            </div>
+                        `;
+                    }
+                } else {
+                    // 失败场景：第一步就被拦截
+                    statusDiv.className = 'status-message status-error';
+                    statusDiv.innerHTML = `
+                        <div style="margin-bottom:8px; border-bottom:1px solid rgba(0,0,0,0.1); padding-bottom:8px;">
+                            <strong>❌ 步骤1: 活体检测失败</strong><br>
+                            <span style="font-size:12px; opacity:0.8">原因: 检测到高风险伪造特征 (置信度 ${(data.result.fake_probability*100).toFixed(1)}%)</span>
+                        </div>
+                        <div style="opacity:0.6">
+                            <strong>⛔ 步骤2: 身份识别已终止</strong><br>
+                            <span style="font-size:12px">系统拒绝了该请求</span>
+                        </div>
+                    `;
+                }
+            } else {
+                statusDiv.className = 'status-message status-error';
+                statusDiv.textContent = '系统错误: ' + (data.error || '未知错误');
+            }
+        })
+        .catch(err => {
+            btn.innerHTML = '🎙️';
+            statusDiv.style.display = 'block';
+            statusDiv.className = 'status-message status-error';
+            statusDiv.textContent = '网络错误，请重试';
+            console.error(err);
+        });
+        
+        // 清空input以允许重复上传同一文件
+        input.value = '';
+    }
+</script>
+
+</body>
+</html>

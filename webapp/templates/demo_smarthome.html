@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能家居控制 - Smart Home Control</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        body {
+            background-color: #1a1a1a;
+            color: white;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .home-card {
+            background: #2d2d2d;
+            width: 100%;
+            max-width: 380px;
+            border-radius: 24px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            overflow: hidden;
+            padding: 20px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+        .header h2 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 500;
+        }
+        .status-badge {
+            background: #4caf50;
+            color: white;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+        .device-card {
+            background: #3d3d3d;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.3s;
+        }
+        .device-icon {
+            font-size: 32px;
+            margin-right: 15px;
+        }
+        .device-info h3 {
+            margin: 0 0 4px;
+            font-size: 16px;
+        }
+        .device-info p {
+            margin: 0;
+            font-size: 12px;
+            color: #aaa;
+        }
+        .device-status {
+            width: 40px;
+            height: 24px;
+            background: #555;
+            border-radius: 12px;
+            position: relative;
+        }
+        .device-status::after {
+            content: '';
+            position: absolute;
+            left: 2px;
+            top: 2px;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.3s;
+        }
+        .device-card.active {
+            background: rgba(76, 175, 80, 0.2);
+            border: 1px solid #4caf50;
+        }
+        .device-card.active .device-status {
+            background: #4caf50;
+        }
+        .device-card.active .device-status::after {
+            transform: translateX(16px);
+        }
+        
+        .control-area {
+            text-align: center;
+            margin-top: 40px;
+        }
+        .mic-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ff9800, #f57c00);
+            border: none;
+            color: white;
+            font-size: 28px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255, 152, 0, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 15px;
+            transition: transform 0.2s;
+        }
+        .mic-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            color: #333;
+            padding: 12px 24px;
+            border-radius: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+            display: none;
+            z-index: 100;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .toast.error {
+            background: #ff5252;
+            color: white;
+        }
+        
+        .hidden-input { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<div class="home-card">
+    <div class="header">
+        <h2>My Home</h2>
+        <span class="status-badge">Online</span>
+    </div>
+    
+    <div class="device-card" id="doorLock">
+        <div style="display:flex; align-items:center;">
+            <div class="device-icon">🔒</div>
+            <div class="device-info">
+                <h3>智能门锁</h3>
+                <p id="lockStatus">已锁定</p>
+            </div>
+        </div>
+        <div class="device-status"></div>
+    </div>
+    
+    <div class="device-card">
+        <div style="display:flex; align-items:center;">
+            <div class="device-icon">💡</div>
+            <div class="device-info">
+                <h3>客厅灯光</h3>
+                <p>已关闭</p>
+            </div>
+        </div>
+        <div class="device-status"></div>
+    </div>
+
+    <div class="control-area">
+        <button class="mic-btn" onclick="document.getElementById('audioInput').click()">
+            🎤
+        </button>
+        <p style="color: #888; font-size: 14px;">点击发送语音指令</p>
+        <p style="color: #555; font-size: 12px; margin-top:5px;">"打开门锁"</p>
+    </div>
+    
+    <input type="file" id="audioInput" class="hidden-input" accept="audio/*" onchange="handleCommand(this)">
+</div>
+
+<script>
+    function showToast(msg, type='normal') {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.className = 'toast ' + (type === 'error' ? 'error' : '');
+        toast.style.display = 'block';
+        setTimeout(() => {
+            toast.style.display = 'none';
+        }, 3000);
+    }
+
+    function handleCommand(input) {
+        const file = input.files[0];
+        if (!file) return;
+        
+        showToast("正在接收指令...", "normal");
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        fetch('/upload', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const riskLevel = data.risk_level || 'MEDIUM';
+                const isFake = data.result.is_fake;
+                
+                // 模拟两步验证过程
+                if (riskLevel === 'LOW' && !isFake) {
+                    // Step 1: 安全检测通过
+                    showToast("✅ 安全检测通过 (真实语音)", "normal");
+                    
+                    // Step 2: 指令解析 (显示识别结果)
+                    setTimeout(() => {
+                        if (data.transcription) {
+                            showToast(`🗣️ 识别指令: "${data.transcription}"`, "normal");
+                        }
+                        
+                        // 根据后端返回的意图匹配结果或前端简单的关键词匹配
+                        const isIntentMatch = data.intent_match === true || (data.transcription && (data.transcription.includes('开') || data.transcription.includes('open')));
+
+                        if (isIntentMatch) {
+                            setTimeout(() => {
+                                const lock = document.getElementById('doorLock');
+                                lock.classList.add('active');
+                                lock.querySelector('.device-icon').textContent = '🔓';
+                                document.getElementById('lockStatus').textContent = '已解锁';
+                                showToast("🔓 指令执行成功", "normal");
+                                
+                                // 3秒后自动关门
+                                setTimeout(() => {
+                                    lock.classList.remove('active');
+                                    lock.querySelector('.device-icon').textContent = '🔒';
+                                    document.getElementById('lockStatus').textContent = '已锁定';
+                                }, 3000);
+                            }, 1000);
+                        } else {
+                            setTimeout(() => {
+                                showToast(`❓ 指令无效: 未识别到开门意图`, "error");
+                            }, 1000);
+                        }
+                    }, 1000);
+                    
+                } else {
+                    // Step 1: 安全检测失败
+                    showToast(`⚠️ 安全拦截: 检测到伪造攻击 (${riskLevel})`, "error");
+                    // Step 2: 业务逻辑被阻断
+                    setTimeout(() => {
+                         showToast(`⛔ 指令已忽略: 来源不安全`, "error");
+                    }, 1000);
+                }
+            } else {
+                showToast("系统错误", "error");
+            }
+        })
+        .catch(err => {
+            showToast("网络连接失败", "error");
+            console.error(err);
+        });
+        
+        input.value = '';
+    }
+</script>
+
+</body>
+</html>

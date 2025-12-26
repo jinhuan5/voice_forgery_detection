@@ -1,0 +1,116 @@
+{% extends "platform/base.html" %}
+
+{% block content %}
+<div class="top-bar">
+    <h1 class="page-title">成员管理</h1>
+    <button onclick="document.getElementById('addMemberModal').style.display='flex'" class="btn btn-primary">➕ 添加成员</button>
+</div>
+
+<div class="card">
+    <div style="margin-bottom: 20px; color: #666; font-size: 14px;">
+        您可以创建并将账号分配给团队成员，他们将共享您的企业级检测权限，但无法进行管理操作。
+    </div>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>用户名</th>
+                <th>加入时间</th>
+                <th>角色</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for member in members %}
+            <tr>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <div style="width: 32px; height: 32px; background: #eef2f7; border-radius: 50%; display: flex; align-items: center; justify-content: center;">👤</div>
+                        {{ member.username }}
+                    </div>
+                </td>
+                <td>{{ member.created_at.strftime('%Y-%m-%d') }}</td>
+                <td><span class="status-tag" style="background: #f0f0f0; color: #666;">成员</span></td>
+                <td>
+                    <button onclick="deleteMember({{ member.id }}, '{{ member.username }}')" class="btn btn-outline" style="padding: 4px 10px; font-size: 12px; color: #e34d59; border-color: #ffebeb;">移除</button>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="4" style="text-align: center; padding: 40px; color: #999;">
+                    暂无成员，点击上方按钮添加此账户下的第一个子账号。
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Modal -->
+<div id="addMemberModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 1000;">
+    <div style="background: white; width: 400px; padding: 24px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+        <h3 style="margin-bottom: 20px;">添加新成员</h3>
+        <div style="margin-bottom: 16px;">
+            <label style="display: block; margin-bottom: 8px; font-size: 14px;">用户名</label>
+            <input type="text" id="newUsername" style="width: 100%; padding: 8px; border: 1px solid #dcdcdc; border-radius: 4px;">
+        </div>
+        <div style="margin-bottom: 24px;">
+            <label style="display: block; margin-bottom: 8px; font-size: 14px;">初始密码</label>
+            <input type="text" id="newPassword" value="12345678" style="width: 100%; padding: 8px; border: 1px solid #dcdcdc; border-radius: 4px;">
+            <div style="font-size: 12px; color: #999; margin-top: 4px;">默认密码建议修改</div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 12px;">
+            <button onclick="document.getElementById('addMemberModal').style.display='none'" class="btn btn-outline">取消</button>
+            <button onclick="submitAddMember()" class="btn btn-primary">确认添加</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    function submitAddMember() {
+        const username = document.getElementById('newUsername').value;
+        const password = document.getElementById('newPassword').value;
+        
+        if(!username || !password) {
+            alert('请填写完整信息');
+            return;
+        }
+        
+        const formData = new FormData();
+        formData.append('username', username);
+        formData.append('password', password);
+        
+        fetch("{{ url_for('platform.add_member') }}", {
+            method: 'POST',
+            body: formData,
+            headers: {'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content}
+        })
+        .then(r => r.json())
+        .then(data => {
+            if(data.success) {
+                alert('添加成功');
+                location.reload();
+            } else {
+                alert('添加失败: ' + data.error);
+            }
+        });
+    }
+    
+    function deleteMember(id, name) {
+        if(!confirm('确定要移除成员 ' + name + ' 吗？此操作无法撤销。')) return;
+        
+        fetch("/platform/members/delete/" + id, {
+            method: 'POST',
+            headers: {'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content}
+        })
+        .then(r => r.json())
+        .then(data => {
+            if(data.success) {
+                location.reload();
+            } else {
+                alert('操作失败: ' + data.error);
+            }
+        });
+    }
+</script>
+{% endblock %}

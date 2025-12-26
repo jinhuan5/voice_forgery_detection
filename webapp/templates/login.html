@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - Voice Detect Pro</title>
+    <style>
+        :root {
+            --primary-color: #0052d9;
+            --primary-hover: #003cab;
+            --bg-color: #f7f8fa;
+            --card-bg: #ffffff;
+            --text-main: #1d1d1d;
+            --text-secondary: #5f646b;
+            --border-color: #dcdcdc;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .auth-card {
+            background: var(--card-bg);
+            width: 100%;
+            max-width: 400px;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+
+        .logo-area {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: var(--primary-color);
+            border-radius: 8px;
+            color: white;
+            font-size: 24px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 16px;
+        }
+
+        h2 { font-size: 24px; font-weight: 500; margin-bottom: 8px; }
+        .sub-text { color: var(--text-secondary); font-size: 14px; }
+
+        .form-group { margin-bottom: 20px; text-align: left; }
+        .form-label { display: block; font-size: 14px; margin-bottom: 8px; color: var(--text-main); }
+        .form-input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        .form-input:focus {
+            border-color: var(--primary-color);
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(0,82,217,0.1);
+        }
+
+        .btn-submit {
+            width: 100%;
+            padding: 10px;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-submit:hover { background: var(--primary-hover); }
+
+        .auth-footer {
+            margin-top: 24px;
+            text-align: center;
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+        .auth-link { color: var(--primary-color); text-decoration: none; }
+        .auth-link:hover { text-decoration: underline; }
+        
+        .flash-messages {
+            margin-bottom: 20px;
+        }
+        .alert {
+            padding: 10px;
+            border-radius: 4px;
+            font-size: 14px;
+            margin-bottom: 10px;
+            background: #ffebeb;
+            color: #e34d59;
+            border: 1px solid #ffccd0;
+        }
+    </style>
+</head>
+<body>
+    <div class="auth-card">
+        <div class="logo-area">
+            <div class="logo-icon">V</div>
+            <h2>登录账号</h2>
+            <p class="sub-text">欢迎回来，请登录您的账户</p>
+        </div>
+
+        <div class="flash-messages">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert {% if category == 'success' %}alert-success{% endif %}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        </div>
+
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label">用户名</label>
+                <input type="text" name="username" class="form-input" placeholder="请输入用户名" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">密码</label>
+                <input type="password" name="password" class="form-input" placeholder="请输入密码" required>
+            </div>
+            <div class="form-group" style="display: flex; align-items: center;">
+                <input type="checkbox" name="remember" id="remember">
+                <label for="remember" style="margin-left: 8px; font-size: 13px; color: var(--text-secondary);">记住我</label>
+            </div>
+            <button type="submit" class="btn-submit">立即登录</button>
+        </form>
+
+        <div class="auth-footer">
+            还没有账号？ <a href="{{ url_for('auth.register') }}" class="auth-link">免费注册</a>
+            <br><br>
+            <a href="{{ url_for('index') }}" class="auth-link" style="color: var(--text-secondary);">← 返回首页</a>
+        </div>
+    </div>
+</body>
+</html>
